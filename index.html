@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#14110f">
+  <title>AUDIOZIN — corte, normalize e converta áudio no navegador</title>
+  <meta name="description" content="Corte, normalize, aplique fade e converta áudio para MP3 ou WAV direto no navegador. Sem upload, sem cadastro, código aberto.">
+  <meta property="og:title" content="AUDIOZIN">
+  <meta property="og:description" content="Corte e converta áudio no navegador. O arquivo nunca sai do seu computador.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6a2b'/%3E%3Cpath d='M7 16v0M11 11v10M15 7v18M19 12v8M23 9v14M27 15v2' stroke='%2314110f' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="AUDIOZIN, início">
+    <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <span>AUDIO<b>ZIN</b></span>
+  </a>
+  <a class="gh" href="https://github.com/mauricioaugustobr/audiozin" target="_blank" rel="noopener">Código aberto ↗</a>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Corte e converta áudio <em>sem subir nada.</em></h1>
+    <p>Escolha o trecho, normalize o volume, ponha um fade e baixe em MP3 ou WAV. Tudo acontece no seu navegador: o arquivo nunca sai do seu computador.</p>
+  </section>
+
+  <section class="drop" id="drop" aria-label="Escolher arquivo de áudio">
+    <div class="drop-inner">
+      <strong>Arraste um áudio ou vídeo aqui</strong>
+      <span>MP3, WAV, M4A, OGG, OPUS, FLAC, ou o som de um MP4/WebM</span>
+      <button type="button" class="btn primary" id="choose">Escolher arquivo</button>
+    </div>
+  </section>
+
+  <section class="editor" id="editor" hidden aria-label="Editor de áudio">
+    <div class="file-line">
+      <div>
+        <strong id="file-name">—</strong>
+        <span id="file-meta">—</span>
+      </div>
+      <button type="button" class="btn ghost" id="replace">Trocar arquivo</button>
+    </div>
+
+    <div class="wave-wrap">
+      <canvas id="wave" height="180" aria-hidden="true"></canvas>
+      <div class="sel" id="sel"><span class="handle start" id="h-start" role="slider" tabindex="0" aria-label="Início do corte"></span><span class="handle end" id="h-end" role="slider" tabindex="0" aria-label="Fim do corte"></span></div>
+      <div class="cursor" id="cursor" hidden></div>
+    </div>
+    <p class="tip">Arraste na onda para escolher o trecho. Com a alça selecionada, as setas movem 0,1 s (Shift: 1 s).</p>
+
+    <div class="transport">
+      <button type="button" class="btn primary" id="play" aria-pressed="false">▶ Ouvir trecho</button>
+      <label>Início <input type="text" id="start" inputmode="decimal" autocomplete="off"></label>
+      <label>Fim <input type="text" id="end" inputmode="decimal" autocomplete="off"></label>
+      <span class="dur">Duração <b id="sel-dur">0:00.0</b></span>
+      <button type="button" class="btn ghost" id="trim-silence">Aparar silêncio das pontas</button>
+      <button type="button" class="btn ghost" id="select-all">Tudo</button>
+    </div>
+
+    <div class="options">
+      <fieldset>
+        <legend>Volume</legend>
+        <label class="check"><input type="checkbox" id="normalize" checked> Normalizar (pico em −1 dB)</label>
+        <label class="range">Ganho extra <output id="gain-out">0 dB</output>
+          <input type="range" id="gain" min="-12" max="12" step="1" value="0"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Fade</legend>
+        <label class="range">Entrada <output id="fin-out">0 s</output>
+          <input type="range" id="fade-in" min="0" max="5" step="0.1" value="0"></label>
+        <label class="range">Saída <output id="fout-out">0 s</output>
+          <input type="range" id="fade-out" min="0" max="5" step="0.1" value="0"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Saída</legend>
+        <div class="seg" role="radiogroup" aria-label="Formato">
+          <label><input type="radio" name="fmt" value="mp3" checked><span>MP3</span></label>
+          <label><input type="radio" name="fmt" value="wav"><span>WAV</span></label>
+        </div>
+        <label class="sel-label" id="kbps-wrap">Qualidade
+          <select id="kbps">
+            <option value="96">96 kbps (voz)</option>
+            <option value="128">128 kbps</option>
+            <option value="192" selected>192 kbps</option>
+            <option value="320">320 kbps</option>
+          </select></label>
+        <label class="sel-label">Canais
+          <select id="channels">
+            <option value="keep" selected>Manter</option>
+            <option value="1">Mono</option>
+            <option value="2">Estéreo</option>
+          </select></label>
+        <label class="sel-label">Taxa
+          <select id="rate">
+            <option value="keep" selected>Manter</option>
+            <option value="44100">44,1 kHz</option>
+            <option value="48000">48 kHz</option>
+            <option value="22050">22,05 kHz</option>
+          </select></label>
+      </fieldset>
+    </div>
+
+    <div class="export">
+      <div class="progress" id="progress" hidden><i id="bar"></i></div>
+      <span id="estimate" class="estimate"></span>
+      <button type="button" class="btn primary big" id="export">Baixar áudio ↓</button>
+    </div>
+  </section>
+
+  <section class="facts">
+    <div><b>0 bytes</b><span>enviados pra servidor nenhum</span></div>
+    <div><b>Sem cadastro</b><span>abriu, usou, baixou</span></div>
+    <div><b>MIT</b><span>código aberto no GitHub</span></div>
+  </section>
+</main>
+
+<footer>
+  <span>AUDIOZIN © 2026 · MP3 gerado com <a href="https://github.com/shijinyu/lamejs" target="_blank" rel="noopener">lamejs</a> (LGPL, <a href="https://lame.sourceforge.io" target="_blank" rel="noopener">LAME</a>)</span>
+  <span>Feito pela <a href="https://preambulomarketing.com.br" target="_blank" rel="noopener">Preâmbulo</a></span>
+</footer>
+
+<input id="file" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime,.mp3,.wav,.m4a,.ogg,.opus,.flac,.aac" hidden>
+<div id="status" class="sr-only" role="status" aria-live="polite"></div>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
